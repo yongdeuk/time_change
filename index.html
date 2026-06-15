@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>보문고 시간표 교체 도우미</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="app-body">
+
+<header>
+  <div class="header-inner">
+    <h1>보문고 시간표 교체 도우미</h1>
+    <div class="header-right">
+      <span id="scheduleFilename" class="header-filename"></span>
+      <button class="btn btn-export" id="exportBtn" onclick="exportSchedule()" hidden>📥 시간표 저장</button>
+    </div>
+  </div>
+</header>
+
+<main class="app-main">
+
+  <!-- 툴바: 검색 + 용어 설명 + 범례 -->
+  <div class="main-toolbar" id="mainToolbar">
+    <div class="toolbar-top">
+      <div class="toolbar-left">
+        <span class="count-badge" id="teacherCountBadge"></span>
+        <div class="search-wrap">
+          <input type="text" id="teacherSearch" placeholder="교사 이름 검색…"
+                 oninput="onSearchInput(this.value)"
+                 onkeydown="onSearchKey(event)"
+                 autocomplete="off">
+          <button class="btn-clear-search" onclick="clearSearch()" title="초기화">✕</button>
+          <div class="search-dropdown" id="searchDropdown" hidden></div>
+        </div>
+      </div>
+      <div class="toolbar-terms">
+        <span class="term-item"><span class="rec-tag tag-swap">교체</span><span class="term-desc">같은 반 수업을 서로 교환</span></span>
+        <span class="term-sep">·</span>
+        <span class="term-item"><span class="rec-tag tag-move">변동</span><span class="term-desc">공강 시간으로 수업 이동</span></span>
+        <span class="term-sep">·</span>
+        <span class="term-item"><span class="rec-tag tag-bogan">보강</span><span class="term-desc">동교과 결강 보충</span></span>
+        <span class="term-sep">·</span>
+        <span class="term-item"><span class="rec-tag tag-daechae">대체</span><span class="term-desc">자율,봉사,동아리만 해당(수56 담임, 자봉동 부담임)</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 선택 패널 (상단 고정) -->
+  <section class="selection-panel" id="selectionPanel" hidden>
+    <div class="cell-badge" id="badge1">
+      <span class="badge-num">①</span>
+      <span class="badge-text" id="badge1Text">첫 번째 칸 선택 대기중</span>
+    </div>
+    <div class="swap-arrow" id="swapArrow">⇄</div>
+    <div class="cell-badge" id="badge2">
+      <span class="badge-num">②</span>
+      <span class="badge-text" id="badge2Text">두 번째 칸 선택 대기중</span>
+    </div>
+    <button class="btn btn-cancel sel-cancel" onclick="clearSelection()">✕ 취소</button>
+  </section>
+
+  <!-- 추천 패널 (테이블 위, 항상 표시) -->
+  <section class="rec-panel" id="recPanel">
+    <div class="rec-panel-header">
+      <span class="rec-panel-title" id="recPanelTitle">후보 목록</span>
+      <button class="btn-icon" onclick="clearSelection()" title="선택 취소">✕</button>
+    </div>
+    <div class="rec-groups" id="recGroups">
+      <div class="rec-placeholder">시간표에서 교사 칸을 클릭하면 교체·변동·보강 후보 목록이 표시됩니다.</div>
+    </div>
+  </section>
+
+  <!-- 시간표 테이블 -->
+  <section class="table-section" id="tableSection">
+    <div class="table-scroll" id="tableScroll">
+      <table id="scheduleTable" class="schedule-table"></table>
+    </div>
+  </section>
+
+</main>
+
+<!-- 수업교체 계획서 모달 -->
+<div id="planModal" class="plan-overlay" hidden>
+  <div class="plan-box">
+    <div class="plan-box-header">
+      <h2 id="planTitle">수업교체 계획서</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-secondary" onclick="printPlan()">🖨 인쇄</button>
+        <button class="btn-icon" onclick="closePlanModal()">✕</button>
+      </div>
+    </div>
+    <div id="planContent" class="plan-content"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="shared.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
