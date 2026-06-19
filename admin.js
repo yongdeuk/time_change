@@ -1,6 +1,6 @@
 'use strict';
 
-let pending = null, pendingName = '';
+let pending = null, pendingName = '', pendingWs = null, pendingRaw = null, pendingBorderMap = null;
 
 // 편집기 상태
 let typeState    = {}; // { grade: { subject: '공통'|'선택'|'' } }
@@ -73,6 +73,52 @@ function setupDragDrop() {
   });
 }
 
+// ── JSZip 으로 xlsx 내부 XML 에서 border 정보 추출 ─────────────
+// styles.xml → border 배열, cellXfs → styleIdx→borderId 매핑
+// sheet1.xml → 각 셀의 styleIdx 읽기 → 최종 셀별 top border style 반환
+async function parseBorderInfoFromZip(binaryString) {
+  if (typeof JSZip === 'undefined') return null;
+  const zip = await JSZip.loadAsync(binaryString, { type: 'binary' });
+
+  // --- styles.xml ---
+  const stylesFile = zip.file('xl/styles.xml');
+  if (!stylesFile) return null;
+  const stylesXml  = await stylesFile.async('text');
+  const stylesDoc  = new DOMParser().parseFromString(stylesXml, 'application/xml');
+
+  // border 배열: [ { top: 'thin'|'hair'|null, bottom: ... }, ... ]
+  const borders = [];
+  stylesDoc.querySelectorAll('borders > border').forEach(border => {
+    const getStyle = tag => border.querySelector(tag)?.getAttribute('style') || null;
+    borders.push({ top: getStyle('top'), bottom: getStyle('bottom') });
+  });
+
+  // cellXfs: styleIdx → borderId
+  const xfBorderIds = [];
+  stylesDoc.querySelectorAll('cellXfs > xf').forEach(xf => {
+    xfBorderIds.push(parseInt(xf.getAttribute('borderId') || '0', 10));
+  });
+
+  // --- sheet1.xml (첫 번째 시트) ---
+  // SheetNames 순서대로 xl/worksheets/sheet1.xml, sheet2.xml… 을 시도
+  const sheetFile = zip.file('xl/worksheets/sheet1.xml');
+  if (!sheetFile) return null;
+  const sheetXml = await sheetFile.async('text');
+  const sheetDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
+
+  // 셀 참조 → top border style 매핑
+  const cellBorderMap = {};
+  sheetDoc.querySelectorAll('row > c').forEach(c => {
+    const ref = c.getAttribute('r');
+    if (!ref) return;
+    const s       = parseInt(c.getAttribute('s') || '0', 10);
+    const borderId = xfBorderIds[s] ?? 0;
+    cellBorderMap[ref] = (borders[borderId] || {}).top || null;
+  });
+
+  return cellBorderMap; // { 'A5': 'thin', 'A8': 'hair', ... }
+}
+
 // ── 병합셀 확장 ────────────────────────────────────────────────
 // 병합셀은 첫 번째 셀에만 값이 들어오므로, 나머지 셀에도 같은 값을 채운다
 function expandMergedCells(ws) {
@@ -103,9 +149,19 @@ function loadFile(file) {
 
   const reader = new FileReader();
   reader.onerror = () => alert('파일을 읽을 수 없습니다.');
-  reader.onload  = e => {
+  reader.onload  = async (e) => {
     try {
-      const wb = XLSX.read(e.target.result, { type: 'binary' });
+      const binaryStr = e.target.result;
+
+      // JSZip 으로 xlsx XML 에서 border 직접 파싱 (SheetJS 보다 확실)
+      pendingBorderMap = null;
+      try {
+        pendingBorderMap = await parseBorderInfoFromZip(binaryStr);
+      } catch (zipErr) {
+        console.warn('[시간표] JSZip border 파싱 실패:', zipErr);
+      }
+
+      const wb = XLSX.read(binaryStr, { type: 'binary', cellStyles: true });
       const ws = wb.Sheets[wb.SheetNames[0]];
       expandMergedCells(ws);   // 병합셀 먼저 펼치기
       const raw      = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
@@ -116,6 +172,7 @@ function loadFile(file) {
         return;
       }
       pending = teachers; pendingName = file.name;
+      pendingWs = ws; pendingRaw = raw;
       document.getElementById('filename').textContent = `✓ ${file.name}`;
       renderPreview(teachers);
     } catch (err) {
@@ -180,13 +237,93 @@ function autoDetectOnUpload(teachers) {
   return groups;
 }
 
+// ── 테두리 패턴 기반 동교과 그룹 감지 ────────────────────────
+// 번호 열 상단 테두리 스타일로 그룹 경계를 판단한다.
+//   top = 'hair'  → 같은 교과 그룹 내 연속 교사
+//   top = 'thin' 또는 없음 → 새 교과 그룹 시작
+// borderMap: JSZip 으로 미리 파싱한 { 'A5': 'thin', 'A8': 'hair', ... }
+// borderMap 이 없으면 SheetJS cell.s 로 폴백, 둘 다 실패하면 과목명 기반으로 폴백
+function detectBorderGroups(ws, teachers, raw, borderMap) {
+  if (!ws || !teachers || !teachers.length || !raw) return autoDetectOnUpload(teachers);
+
+  // 헤더 행 탐색 (학교 표준 양식 전제)
+  let dayHRow = -1;
+  for (let r = 0; r < Math.min(raw.length, 15); r++) {
+    if (raw[r].some(c => String(c || '').trim() === '번호')) { dayHRow = r; break; }
+  }
+  if (dayHRow === -1) return autoDetectOnUpload(teachers);
+
+  const dayRow = raw[dayHRow];
+  const nCol = dayRow.findIndex(c => String(c || '').trim() === '번호');
+  if (nCol < 0) return autoDetectOnUpload(teachers);
+  const nameColIdx = dayRow.findIndex((c, i) => i > nCol && /^(교사|성명|이름)$/.test(String(c || '').trim()));
+  const tNameCol = nameColIdx >= 0 ? nameColIdx : nCol + 1;
+
+  // 교시 행 탐색
+  let pRowIdx = -1;
+  for (let off = 1; off <= 3; off++) {
+    const row = raw[dayHRow + off] || [];
+    const cnt = row.filter(c => { const n = parseInt(String(c || '').trim()); return n >= 1 && n <= 9; }).length;
+    if (cnt >= 5) { pRowIdx = dayHRow + off; break; }
+  }
+  if (pRowIdx === -1) return autoDetectOnUpload(teachers);
+
+  // 교사 시작 행 목록 (parseSchoolFormat 과 동일 로직)
+  const dataStart = pRowIdx + 1;
+  const teacherRows = [];
+  let lastNum = '';
+  for (let r = dataStart; r < raw.length; r++) {
+    const numStr = String(raw[r]?.[nCol] ?? '').trim();
+    if (!/^\d+$/.test(numStr) || numStr === lastNum) continue;
+    if (parseInt(numStr, 10) > 999) continue;
+    const name = String(raw[r]?.[tNameCol] ?? '').trim();
+    if (!isValidTeacherName(name)) { lastNum = numStr; continue; }
+    teacherRows.push({ r, name });
+    lastNum = numStr;
+  }
+  if (teacherRows.length < 2) return autoDetectOnUpload(teachers);
+
+  // 번호 열의 상단 테두리 스타일 읽기
+  // borderMap(JSZip) 우선 → SheetJS cell.s 폴백
+  const getTopStyle = (row) => {
+    const ref = XLSX.utils.encode_cell({ r: row, c: nCol });
+    if (borderMap && ref in borderMap) return borderMap[ref];
+    return ws[ref]?.s?.border?.top?.style || null;
+  };
+
+  // hair = 같은 그룹 계속, 그 외(thin/null) = 새 그룹 시작
+  const isNewGroup = (row) => getTopStyle(row) !== 'hair';
+
+  // 첫 교사부터 그룹 분할
+  const rawGroups = [];
+  let cur = [teacherRows[0].name];
+  let foundBoundary = false;
+
+  for (let i = 1; i < teacherRows.length; i++) {
+    if (isNewGroup(teacherRows[i].r)) {
+      foundBoundary = true;
+      rawGroups.push(cur);
+      cur = [teacherRows[i].name];
+    } else {
+      cur.push(teacherRows[i].name);
+    }
+  }
+  rawGroups.push(cur);
+
+  // 경계가 감지됐고 2인 이상 그룹이 하나라도 있으면 성공
+  const validGroups = rawGroups.filter(members => members.length >= 2);
+  if (!foundBoundary || !validGroups.length) return autoDetectOnUpload(teachers);
+
+  return validGroups.map(members => ({ name: '', members }));
+}
+
 function commitSave() {
   if (!pending || !pending.length) { alert('먼저 엑셀 파일을 업로드하세요.'); return; }
   storageSave(pending, pendingName);
 
   // 업로드마다 공통과목 초기화, 동교과 그룹만 자동 재감지
   subjectTypesSave({});
-  deptGroupsSave(autoDetectOnUpload(pending));
+  deptGroupsSave(detectBorderGroups(pendingWs, pending, pendingRaw, pendingBorderMap));
 
   renderScheduleStatus();
   initEditor();
