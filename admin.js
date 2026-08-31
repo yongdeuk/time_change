@@ -73,10 +73,22 @@ function setupDragDrop() {
   });
 }
 
+// ── 여러 시트 중 "전체 교사 시간표" 시트 선택 ──────────────────
+// 시트가 1개뿐이면 그대로 사용, 여러 개면 이름에 '교사'+'시간표'가
+// 모두 들어간 시트(공백 무시)를 우선 선택한다. 못 찾으면 null 반환.
+function findTeacherScheduleSheetIndex(sheetNames) {
+  if (sheetNames.length === 1) return 0;
+  const idx = sheetNames.findIndex(n => {
+    const norm = String(n).replace(/\s/g, '');
+    return norm.includes('교사') && norm.includes('시간표');
+  });
+  return idx;
+}
+
 // ── JSZip 으로 xlsx 내부 XML 에서 border 정보 추출 ─────────────
 // styles.xml → border 배열, cellXfs → styleIdx→borderId 매핑
-// sheet1.xml → 각 셀의 styleIdx 읽기 → 최종 셀별 top border style 반환
-async function parseBorderInfoFromZip(binaryString) {
+// sheetN.xml → 각 셀의 styleIdx 읽기 → 최종 셀별 top border style 반환
+async function parseBorderInfoFromZip(binaryString, sheetIndex = 0) {
   if (typeof JSZip === 'undefined') return null;
   const zip = await JSZip.loadAsync(binaryString, { type: 'binary' });
 
@@ -99,9 +111,9 @@ async function parseBorderInfoFromZip(binaryString) {
     xfBorderIds.push(parseInt(xf.getAttribute('borderId') || '0', 10));
   });
 
-  // --- sheet1.xml (첫 번째 시트) ---
+  // --- sheetN.xml (대상 시트) ---
   // SheetNames 순서대로 xl/worksheets/sheet1.xml, sheet2.xml… 을 시도
-  const sheetFile = zip.file('xl/worksheets/sheet1.xml');
+  const sheetFile = zip.file(`xl/worksheets/sheet${sheetIndex + 1}.xml`);
   if (!sheetFile) return null;
   const sheetXml = await sheetFile.async('text');
   const sheetDoc = new DOMParser().parseFromString(sheetXml, 'application/xml');
@@ -153,16 +165,23 @@ function loadFile(file) {
     try {
       const binaryStr = e.target.result;
 
+      const wb = XLSX.read(binaryStr, { type: 'binary', cellStyles: true });
+      const sheetIndex = findTeacherScheduleSheetIndex(wb.SheetNames);
+      if (sheetIndex === -1) {
+        alert('"전체 교사 시간표" 시트를 찾을 수 없습니다.\n\n파일 내 시트: ' + wb.SheetNames.join(', ') + '\n\n시트 이름에 "교사"와 "시간표"가 모두 포함되어야 합니다.');
+        document.getElementById('filename').textContent = '';
+        return;
+      }
+      const ws = wb.Sheets[wb.SheetNames[sheetIndex]];
+
       // JSZip 으로 xlsx XML 에서 border 직접 파싱 (SheetJS 보다 확실)
       pendingBorderMap = null;
       try {
-        pendingBorderMap = await parseBorderInfoFromZip(binaryStr);
+        pendingBorderMap = await parseBorderInfoFromZip(binaryStr, sheetIndex);
       } catch (zipErr) {
         console.warn('[시간표] JSZip border 파싱 실패:', zipErr);
       }
 
-      const wb = XLSX.read(binaryStr, { type: 'binary', cellStyles: true });
-      const ws = wb.Sheets[wb.SheetNames[0]];
       expandMergedCells(ws);   // 병합셀 먼저 펼치기
       const raw      = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
       const teachers = parseSchoolFormat(raw) || parseSimpleFormat(raw);
