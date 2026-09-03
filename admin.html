@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>시스템 관리자 — 보문고등학교</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+      background: #0f172a; color: #e2e8f0; min-height: 100vh;
+      font-size: 14px;
+    }
+
+    .admin-header {
+      background: #1e293b; border-bottom: 2px solid #334155;
+      padding: 14px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .admin-header-left { display: flex; align-items: center; gap: 14px; }
+    .admin-gear { font-size: 1.8rem; }
+    .admin-title { font-size: 1.2rem; font-weight: 700; color: #f1f5f9; }
+    .admin-subtitle { font-size: 0.75rem; color: #64748b; margin-top: 1px; }
+    .admin-home-btn {
+      background: #334155; color: #94a3b8;
+      border: 1.5px solid #475569; border-radius: 8px;
+      padding: 8px 18px; font-size: 0.84rem; font-family: inherit;
+      font-weight: 600; text-decoration: none; cursor: pointer;
+      transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .admin-home-btn:hover { background: #475569; color: #f1f5f9; border-color: #64748b; }
+
+    .admin-main {
+      max-width: 880px; margin: 0 auto;
+      padding: 28px 20px 60px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    .admin-card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 12px; overflow: hidden;
+    }
+    .admin-card-header {
+      background: #0f172a; border-bottom: 1px solid #334155;
+      padding: 14px 22px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .admin-card-icon { font-size: 1.2rem; }
+    .admin-card-title { font-size: 0.98rem; font-weight: 700; color: #f1f5f9; }
+    .admin-card-body { padding: 20px 22px; }
+
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.79rem; font-weight: 700;
+      padding: 4px 12px; border-radius: 20px;
+    }
+    .status-ok   { background: #052e16; color: #22c55e; border: 1px solid #166534; }
+    .status-none { background: #1c1917; color: #78716c; border: 1px solid #44403c; }
+    .status-row  { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .status-info { font-size: 0.84rem; color: #94a3b8; }
+    .status-info strong { color: #e2e8f0; }
+
+    .upload-zone {
+      border: 2px dashed #334155; border-radius: 8px;
+      padding: 26px 20px; text-align: center;
+      transition: border-color 0.2s, background 0.2s; cursor: pointer;
+      margin-bottom: 4px;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #3b82f6; background: #172554;
+    }
+    .upload-zone-icon { font-size: 2rem; margin-bottom: 6px; }
+    .upload-zone-text { font-size: 0.9rem; color: #94a3b8; margin-bottom: 3px; }
+    .upload-zone-sub  { font-size: 0.76rem; color: #64748b; margin-bottom: 14px; }
+    .file-name { color: #60a5fa; font-size: 0.84rem; font-weight: 600; margin-top: 8px; min-height: 18px; }
+
+    .abtn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 18px; font-size: 0.86rem; font-family: inherit;
+      font-weight: 600; border: none; border-radius: 6px;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .abtn-primary { background: #2563eb; color: #fff; }
+    .abtn-primary:hover { background: #1d4ed8; }
+    .abtn-success { background: #16a34a; color: #fff; }
+    .abtn-success:hover { background: #15803d; }
+    .abtn-outline {
+      background: transparent; color: #94a3b8;
+      border: 1.5px solid #475569;
+    }
+    .abtn-outline:hover { border-color: #64748b; color: #e2e8f0; background: #1e293b; }
+    .abtn-danger  { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+    .abtn-danger:hover  { background: #7f1d1d; }
+    .abtn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .abtn-sm { padding: 5px 12px !important; font-size: 0.78rem !important; }
+
+    .abtn-file-label {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 18px; font-size: 0.86rem; font-family: inherit;
+      font-weight: 600; border: none; border-radius: 6px;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+      background: #2563eb; color: #fff;
+    }
+    .abtn-file-label:hover { background: #1d4ed8; }
+    .file-input-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+    .template-note {
+      font-size: 0.82rem; color: #64748b; margin-bottom: 14px;
+      line-height: 1.7; background: #0f172a;
+      border-radius: 6px; padding: 10px 14px;
+      border-left: 3px solid #334155;
+    }
+    .template-note strong { color: #94a3b8; }
+
+    .admin-alert {
+      background: #431407; border: 1px solid #7c2d12;
+      border-radius: 6px; padding: 10px 16px;
+      font-size: 0.82rem; color: #fed7aa; margin-bottom: 14px;
+    }
+
+    .preview-card {
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 8px; padding: 16px 18px;
+      margin-top: 16px;
+    }
+    .preview-summary { font-size: 0.84rem; color: #6ee7b7; margin-bottom: 12px; }
+    .teacher-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .teacher-chip {
+      background: #1e3a5f; border: 1px solid #1e40af; color: #93c5fd;
+      border-radius: 20px; padding: 3px 12px; font-size: 0.78rem;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip-cnt { font-size: 0.7rem; color: #475569; }
+
+    .adivider { border: none; border-top: 1px solid #334155; margin: 16px 0; }
+
+    #xlsxWarning { display: none; }
+
+    /* ── 순회교사 ── */
+    .visiting-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; background: #0f172a;
+      border-radius: 6px; margin-bottom: 6px;
+      border: 1px solid #334155;
+    }
+    .visiting-name { font-weight: 600; color: #e2e8f0; min-width: 80px; }
+    .visiting-days { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+    .day-badge {
+      background: #172554; border: 1px solid #1e40af; color: #93c5fd;
+      border-radius: 12px; padding: 2px 10px; font-size: 0.76rem; font-weight: 600;
+    }
+    .visiting-add-form { margin-top: 4px; }
+    .visiting-form-row {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .visiting-select {
+      background: #0f172a; border: 1.5px solid #334155;
+      color: #e2e8f0; border-radius: 6px;
+      padding: 8px 12px; font-size: 0.84rem; font-family: inherit;
+      min-width: 160px;
+    }
+    .visiting-select:focus { outline: none; border-color: #3b82f6; }
+    .day-check-group {
+      display: flex; gap: 14px; align-items: center;
+      background: #0f172a; border: 1.5px solid #334155;
+      border-radius: 6px; padding: 7px 14px;
+    }
+    .day-check-group label {
+      display: flex; align-items: center; gap: 4px;
+      color: #94a3b8; font-size: 0.84rem; cursor: pointer;
+    }
+    .day-check-group label:hover { color: #e2e8f0; }
+    .day-check-group input[type=checkbox] { cursor: pointer; accent-color: #3b82f6; }
+    .status-none-text { color: #78716c; font-size: 0.84rem; font-style: italic; padding: 4px 0; }
+
+    /* ── 과목 구분 / 동교과 테이블 ── */
+    .type-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .type-table th {
+      background: #0f172a; color: #64748b; text-align: left;
+      padding: 7px 10px; border-bottom: 1px solid #334155; font-weight: 600;
+    }
+    .type-table td { padding: 6px 10px; border-bottom: 1px solid #1e293b; color: #cbd5e1; vertical-align: middle; }
+    .type-table tr:last-child td { border-bottom: none; }
+    .badge-common  { background:#052e16; color:#22c55e; border:1px solid #166534;
+      border-radius:12px; padding:2px 8px; font-size:0.74rem; font-weight:700; white-space:nowrap; }
+    .badge-elective { background:#450a0a; color:#fca5a5; border:1px solid #7f1d1d;
+      border-radius:12px; padding:2px 8px; font-size:0.74rem; font-weight:700; white-space:nowrap; }
+    .dept-teachers { display:flex; flex-wrap:wrap; gap:4px; }
+    .dept-teacher-chip {
+      background:#172554; border:1px solid #1e40af; color:#bfdbfe;
+      border-radius:10px; padding:2px 8px; font-size:0.76rem;
+    }
+
+    /* ── 인라인 편집기 ── */
+    .editor-wrap { margin-top: 16px; }
+    .editor-section-title {
+      font-size: 0.78rem; font-weight: 700; color: #64748b;
+      margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .editor-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .editor-table th {
+      background: #0f172a; color: #64748b; text-align: left;
+      padding: 8px 10px; border-bottom: 1px solid #334155; font-weight: 600;
+      position: sticky; top: 0;
+    }
+    .editor-table td {
+      padding: 7px 10px; border-bottom: 1px solid #1e293b; vertical-align: middle;
+    }
+    .editor-table tr:last-child td { border-bottom: none; }
+    .subj-name { color: #e2e8f0; font-weight: 600; }
+
+    .type-btns { display: flex; gap: 4px; }
+    .type-btn {
+      padding: 3px 11px; border-radius: 10px; font-size: 0.76rem;
+      font-weight: 700; border: 1.5px solid #334155; background: transparent;
+      color: #475569; cursor: pointer; font-family: inherit; transition: all 0.1s;
+    }
+    .type-btn:hover { border-color: #64748b; color: #94a3b8; }
+    .type-btn.active-common  { background: #052e16; color: #22c55e; border-color: #166534; }
+    .type-btn.active-elective { background: #450a0a; color: #fca5a5; border-color: #7f1d1d; }
+
+    .teacher-cell { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 28px; }
+    .edit-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #172554; border: 1px solid #1e40af; color: #bfdbfe;
+      border-radius: 10px; padding: 2px 4px 2px 8px; font-size: 0.76rem;
+    }
+    .edit-chip-remove {
+      background: none; border: none; color: #475569; cursor: pointer;
+      font-size: 0.75rem; padding: 0 2px; line-height: 1; font-family: inherit;
+    }
+    .edit-chip-remove:hover { color: #fca5a5; }
+    .teacher-add-select {
+      background: #0f172a; border: 1px solid #334155; color: #64748b;
+      border-radius: 8px; padding: 3px 8px; font-size: 0.76rem;
+      font-family: inherit; cursor: pointer; max-width: 120px;
+    }
+    .teacher-add-select:focus { outline: none; border-color: #3b82f6; color: #e2e8f0; }
+    .editor-save-bar {
+      margin-top: 14px; padding-top: 12px;
+      border-top: 1px solid #334155;
+      display: flex; justify-content: flex-end;
+    }
+    .editor-no-schedule {
+      color: #64748b; font-size: 0.84rem; padding: 10px 0; font-style: italic;
+    }
+
+    /* ── 공통과목 칩 선택기 ── */
+    .subject-type-section { margin-bottom: 22px; }
+    .type-count-badge {
+      font-size: 0.72rem; font-weight: 400; color: #22c55e;
+      background: #052e16; border: 1px solid #166534;
+      border-radius: 10px; padding: 1px 8px; margin-left: 8px;
+    }
+    .type-hint { font-size: 0.78rem; color: #64748b; margin-bottom: 10px; }
+    .subject-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .subj-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px 4px 14px; border-radius: 16px; font-size: 0.83rem;
+      font-weight: 600; border: 1.5px solid #166534; background: #052e16;
+      color: #22c55e; font-family: inherit;
+    }
+    .subj-chip .edit-chip-remove {
+      background: none; border: none; color: #4ade80; cursor: pointer;
+      font-size: 0.78rem; padding: 0 1px; line-height: 1; opacity: 0.7;
+    }
+    .subj-chip .edit-chip-remove:hover { opacity: 1; color: #f87171; }
+    .common-add-input {
+      background: #1e293b; border: 1.5px solid #334155; border-radius: 8px;
+      color: #e2e8f0; font-size: 0.82rem; padding: 4px 10px;
+      font-family: inherit; outline: none; width: 130px;
+    }
+    .common-add-input:focus { border-color: #22c55e; }
+    .abtn-sm { padding: 4px 10px; font-size: 0.78rem; }
+
+    .grade-type-block { margin-bottom: 16px; }
+    .grade-label {
+      font-size: 0.82rem; font-weight: 700; color: #94a3b8;
+      margin-bottom: 7px; display: flex; align-items: center; gap: 8px;
+    }
+    .grade-label-num {
+      background: #334155; color: #e2e8f0; border-radius: 6px;
+      padding: 1px 8px; font-size: 0.78rem;
+    }
+
+    /* ── 학년별 공강시간 그리드 ── */
+    .move-grade-grid {
+      display: flex; gap: 28px; flex-wrap: wrap; margin-top: 4px;
+    }
+    .move-grade-block { }
+    .move-grade-title { margin-bottom: 8px; }
+    .move-slot-table { border-collapse: collapse; font-size: 0.8rem; }
+    .move-slot-table th {
+      padding: 4px 10px; color: #64748b; font-weight: 600;
+      text-align: center; border-bottom: 1px solid #334155;
+    }
+    .move-slot-table td { padding: 5px 8px; text-align: center; }
+    .move-period-td {
+      color: #64748b; font-size: 0.76rem; font-weight: 600;
+      text-align: right; padding-right: 10px; white-space: nowrap;
+      border-right: 1px solid #334155;
+    }
+    .move-slot-table input[type=checkbox] {
+      cursor: pointer; accent-color: #3b82f6; width: 15px; height: 15px;
+    }
+
+    /* ── 시간표 편집기 ── */
+    .te-select-row { margin-bottom: 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .te-grid-wrap { overflow-x: auto; }
+    .te-grid {
+      display: grid;
+      grid-template-columns: 42px repeat(5, 1fr);
+      gap: 3px;
+      min-width: 560px;
+    }
+    .te-corner { }
+    .te-day-hd {
+      text-align: center; font-size: 0.8rem; font-weight: 700;
+      color: #64748b; padding: 5px 2px;
+    }
+    .te-period-hd {
+      font-size: 0.72rem; color: #64748b; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .te-cell {
+      background: #0f172a; border: 1px solid #475569; border-radius: 4px;
+      padding: 3px 4px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .te-cell.te-empty { border-color: #334155; opacity: 0.5; }
+    .te-subj {
+      background: transparent; border: none; border-bottom: 1px solid #334155;
+      color: #e2e8f0; font-size: 0.75rem; font-weight: 600;
+      font-family: inherit; width: 100%; padding: 2px 3px; outline: none;
+    }
+    .te-cls {
+      background: transparent; border: none;
+      color: #64748b; font-size: 0.7rem;
+      font-family: inherit; width: 100%; padding: 2px 3px; outline: none;
+    }
+    .te-subj:focus { border-bottom-color: #3b82f6; color: #f1f5f9; }
+    .te-cls:focus { color: #94a3b8; }
+    .te-save-bar {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #334155;
+      display: flex; justify-content: flex-end; gap: 8px; align-items: center;
+    }
+    .te-saved-msg { font-size: 0.8rem; color: #22c55e; }
+
+    /* ── 동교과 그룹 ── */
+    .dept-group-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; background: #0f172a;
+      border: 1px solid #334155; border-radius: 6px;
+      margin-bottom: 6px; flex-wrap: wrap;
+    }
+    .dept-group-name-input {
+      background: transparent; border: none;
+      border-bottom: 1.5px solid #475569;
+      color: #e2e8f0; font-size: 0.8rem; font-weight: 700;
+      font-family: inherit; width: 100px; min-width: 60px;
+      padding: 2px 4px; outline: none; flex-shrink: 0;
+    }
+    .dept-group-name-input:focus { border-bottom-color: #3b82f6; }
+    .dept-group-name-input::placeholder { color: #475569; font-weight: 400; font-size: 0.75rem; }
+    .dept-group-chips {
+      display: flex; flex-wrap: wrap; gap: 5px; flex: 1; align-items: center;
+      min-height: 26px;
+    }
+  </style>
+</head>
+<body>
+
+<header class="admin-header">
+  <div class="admin-header-left">
+    <span class="admin-gear">⚙</span>
+    <div>
+      <div class="admin-title">시스템 관리자</div>
+      <div class="admin-subtitle">보문고등학교 시간표 교체 시스템</div>
+    </div>
+  </div>
+  <a href="index.html" class="admin-home-btn">← 메인으로</a>
+</header>
+
+<main class="admin-main">
+
+  <!-- 1. 시간표 업로드 -->
+  <div class="admin-card">
+    <div class="admin-card-header">
+      <span class="admin-card-icon">📋</span>
+      <span class="admin-card-title">시간표 업로드</span>
+    </div>
+    <div class="admin-card-body">
+      <div id="scheduleStatus"></div>
+      <hr class="adivider">
+
+      <div id="xlsxWarning" class="admin-alert">
+        ⚠ 엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.
+      </div>
+
+      <div class="upload-zone" id="uploadArea">
+        <div class="upload-zone-icon">📂</div>
+        <p class="upload-zone-text">엑셀 파일을 끌어다 놓으세요</p>
+        <p class="upload-zone-sub">.xlsx / .xls 지원 &nbsp;·&nbsp; 학교 표준 양식(교사당 3행) 또는 단순 양식</p>
+        <label class="abtn-file-label" for="fileInput">📁 파일 선택</label>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" class="file-input-hidden">
+        <p class="file-name" id="filename"></p>
+      </div>
+
+      <div class="preview-card" id="previewCard" style="display:none">
+        <p class="preview-summary" id="previewSummary"></p>
+        <div class="teacher-chips" id="teacherChips"></div>
+        <button class="abtn abtn-success" onclick="commitSave()">💾 시간표 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 시간표 편집 -->
+  <div class="admin-card">
+    <div class="admin-card-header">
+      <span class="admin-card-icon">✏</span>
+      <span class="admin-card-title">시간표 편집</span>
+    </div>
+    <div class="admin-card-body">
+      <div class="template-note">
+        업로드된 시간표를 직접 수정합니다. 과목명 또는 반코드가 잘못 인식된 경우 여기서 수정하세요.<br>
+        <strong>과목명</strong>과 <strong>반코드</strong>(예: 1-3, 2E4)를 각각 입력하고 저장하세요.
+      </div>
+      <div class="te-select-row">
+        <select id="teTeacherSel" class="visiting-select" onchange="teLoad(this.value)">
+          <option value="">— 교사 선택 —</option>
+        </select>
+        <span id="teNoData" style="color:#64748b;font-size:0.82rem;display:none">시간표를 먼저 업로드하세요.</span>
+      </div>
+      <div class="te-grid-wrap">
+        <div id="teGrid"></div>
+      </div>
+      <div id="teSaveBar" class="te-save-bar" style="display:none">
+        <span id="teSavedMsg" class="te-saved-msg" style="display:none">✓ 저장됨</span>
+        <button class="abtn abtn-success" onclick="teSave()">💾 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 과목 구분 · 동교과 선생님 -->
+  <div class="admin-card">
+    <div class="admin-card-header">
+      <span class="admin-card-icon">📌</span>
+      <span class="admin-card-title">과목 구분 · 동교과 선생님</span>
+    </div>
+    <div class="admin-card-body">
+      <div class="template-note">
+        <strong>과목구분</strong>: 시간표 기반 양식 다운로드 후 <strong>"공통"/"선택"</strong> 입력 → 공통과목은 교체 가능, 선택과목은 교체 불가<br>
+        <strong>동교과 그룹</strong>: 같은 과목을 가르치는 선생님끼리 그룹 등록 → 보강 후보로 우선 표시<br>
+        직접 편집하거나, 엑셀 양식(시트 2개: 과목구분·동교과그룹)으로 일괄 업로드 가능
+      </div>
+      <div id="combinedStatus" style="margin-bottom:14px"></div>
+      <div class="abtn-row">
+        <button class="abtn abtn-outline" onclick="downloadCombinedTemplate()">⬇ 양식 다운로드</button>
+        <label class="abtn-file-label" for="combFileInput">📂 파일 업로드</label>
+        <input type="file" id="combFileInput" accept=".xlsx,.xls" class="file-input-hidden"
+               onchange="loadCombinedFile(this)">
+        <button class="abtn abtn-danger" onclick="clearCombinedData()">🗑 초기화</button>
+      </div>
+      <div id="combinedEditor"></div>
+    </div>
+  </div>
+
+  <!-- 3. 학년별 공강시간 설정 -->
+  <div class="admin-card">
+    <div class="admin-card-header">
+      <span class="admin-card-icon">🕐</span>
+      <span class="admin-card-title">학년별 공강시간 설정</span>
+    </div>
+    <div class="admin-card-body">
+      <div class="template-note">
+        학년별로 <strong>변동</strong>이 허용되는 교시를 체크합니다.<br>
+        체크된 교시의 빈 칸으로만 수업을 이동할 수 있습니다.
+      </div>
+      <div id="moveSlotsEditor"></div>
+      <div style="display:flex;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #334155;justify-content:flex-end">
+        <button class="abtn abtn-outline" onclick="resetMoveSlots()">↺ 기본값으로</button>
+        <button class="abtn abtn-success" id="moveSlotsBtn" onclick="saveMoveSlots()">💾 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 순회교사 관리 -->
+  <div class="admin-card">
+    <div class="admin-card-header">
+      <span class="admin-card-icon">🚌</span>
+      <span class="admin-card-title">순회교사 관리</span>
+    </div>
+    <div class="admin-card-body">
+      <div class="template-note">
+        특정 요일에 다른 학교에 파견되는 <strong>순회교사</strong>를 등록합니다.<br>
+        해당 요일 수업이 시간표에서 비활성화되고, 교체·보강 추천에서도 자동 제외됩니다.
+      </div>
+      <div id="visitingList" style="margin-bottom:14px"></div>
+      <hr class="adivider">
+      <div class="visiting-add-form">
+        <div class="visiting-form-row">
+          <select id="visitingTeacherSelect" class="visiting-select">
+            <option value="">— 교사 선택 —</option>
+          </select>
+          <div class="day-check-group">
+            <label><input type="checkbox" class="day-cb" value="월"> 월</label>
+            <label><input type="checkbox" class="day-cb" value="화"> 화</label>
+            <label><input type="checkbox" class="day-cb" value="수"> 수</label>
+            <label><input type="checkbox" class="day-cb" value="목"> 목</label>
+            <label><input type="checkbox" class="day-cb" value="금"> 금</label>
+          </div>
+          <button class="abtn abtn-success" onclick="addVisitingTeacher()">💾 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="shared.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
