@@ -681,6 +681,18 @@ function formatKoreanDate(iso) {
   return `${y}년 ${m}월 ${d}일( ${dow} )`;
 }
 
+// 결강 날짜: 하루(date) 또는 기간(dateStart~dateEnd) 모두 지원
+function formatAbsenceDate(meta) {
+  if (!meta.isRange || !meta.dateEnd || meta.dateEnd === meta.dateStart) {
+    return formatKoreanDate(meta.dateStart);
+  }
+  const [y1] = meta.dateStart.split('-').map(Number);
+  const [y2, m2, d2] = meta.dateEnd.split('-').map(Number);
+  const dow2 = ['일','월','화','수','목','금','토'][new Date(y2, m2 - 1, d2).getDay()];
+  const endPart = y1 === y2 ? `${m2}월 ${d2}일( ${dow2} )` : `${y2}년 ${m2}월 ${d2}일( ${dow2} )`;
+  return `${formatKoreanDate(meta.dateStart)} ~ ${endPart}`;
+}
+
 function shortDate(iso) {
   if (!iso) return '';
   const [, m, d] = iso.split('-').map(Number);
@@ -696,7 +708,7 @@ function showPlanModal() {
   const getSubj  = v => slotIsEmpty(v) ? '' : (typeof v === 'object' ? (v.subject || '') : String(v).trim());
 
   const today = todayISO();
-  planMeta = { teacher: ls.t1name, date: today, reason: '' };
+  planMeta = { teacher: ls.t1name, dateStart: today, dateEnd: today, isRange: false, reason: '' };
 
   const mk = (bClass, bPeriod, bSubject, aClass, aPeriod, aSubject, aTeacher, type) => ({
     bDate: today, bClass, bPeriod, bSubject,
@@ -735,27 +747,26 @@ function renderPlanModal() {
       <td><input type="text" value="${esc(r.bClass)}" oninput="updatePlanCell(${i},'bClass',this.value)"></td>
       <td><input type="text" value="${esc(r.bPeriod)}" oninput="updatePlanCell(${i},'bPeriod',this.value)"></td>
       <td><input type="text" value="${esc(r.bSubject)}" oninput="updatePlanCell(${i},'bSubject',this.value)"></td>
-      <td><input type="date" value="${r.aDate}" oninput="updatePlanCell(${i},'aDate',this.value)"></td>
+      <td class="blk-start"><input type="date" value="${r.aDate}" oninput="updatePlanCell(${i},'aDate',this.value)"></td>
       <td><input type="text" value="${esc(r.aClass)}" oninput="updatePlanCell(${i},'aClass',this.value)"></td>
       <td><input type="text" value="${esc(r.aPeriod)}" oninput="updatePlanCell(${i},'aPeriod',this.value)"></td>
       <td><input type="text" value="${esc(r.aSubject)}" oninput="updatePlanCell(${i},'aSubject',this.value)"></td>
       <td><input type="text" value="${esc(r.aTeacher)}" oninput="updatePlanCell(${i},'aTeacher',this.value)"></td>
-      <td>
+      <td class="blk-start">
         <select onchange="updatePlanCell(${i},'type',this.value)">
           ${['교체','보강','대체','변동'].map(t => `<option ${r.type === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
       </td>
-      <td>${planRows.length > 1 ? `<button class="btn-icon plan-row-del" onclick="removePlanRow(${i})" title="행 삭제">✕</button>` : ''}</td>
+      <td class="plan-row-del-cell">${planRows.length > 1 ? `<button class="btn-icon plan-row-del" onclick="removePlanRow(${i})" title="행 삭제">✕</button>` : ''}</td>
     </tr>`).join('');
 
   document.getElementById('planContent').innerHTML = `
-    <div class="plan-form-head">
-      <div class="plan-approve-box">
-        <table class="plan-approve-table">
-          <tr><th>계</th><th>부장</th><th>교감</th></tr>
-          <tr><td></td><td></td><td></td></tr>
-        </table>
-      </div>
+    <div class="plan-header">
+      <div class="plan-header-spacer"></div>
+      <table class="plan-approve-table">
+        <tr><th>계</th><th>부장</th><th>교감</th></tr>
+        <tr><td></td><td></td><td></td></tr>
+      </table>
     </div>
     <div class="plan-field-row">
       <label>1. 교사 :</label>
@@ -764,7 +775,11 @@ function renderPlanModal() {
     </div>
     <div class="plan-field-row">
       <label>2. 결강 날짜 :</label>
-      <input type="date" value="${planMeta.date}" oninput="updatePlanMeta('date', this.value)">
+      <input type="date" value="${planMeta.dateStart}" oninput="updatePlanMeta('dateStart', this.value)">
+      <label class="plan-range-toggle">
+        <input type="checkbox" ${planMeta.isRange ? 'checked' : ''} onchange="togglePlanRange(this.checked)"> 기간으로 입력
+      </label>
+      ${planMeta.isRange ? `<span class="plan-range-end">~ <input type="date" value="${planMeta.dateEnd}" oninput="updatePlanMeta('dateEnd', this.value)"></span>` : ''}
     </div>
     <div class="plan-field-row">
       <label>3. 사유 :</label>
@@ -773,16 +788,21 @@ function renderPlanModal() {
     <div class="plan-field-row"><label>4. 변경 내용</label></div>
     <div class="plan-table-wrap">
       <table class="plan-table plan-table-edit">
+        <colgroup>
+          <col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"
+          ><col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"><col style="width:8%"
+          ><col style="width:10%"><col style="width:24px">
+        </colgroup>
         <thead>
           <tr>
             <th colspan="4">변 경 전</th>
-            <th colspan="5">변 경 후</th>
-            <th rowspan="2">교체/보강<br>/대체/변동</th>
+            <th colspan="5" class="blk-start">변 경 후</th>
+            <th rowspan="2" class="blk-start">교체/보강<br>/대체/변동</th>
             <th rowspan="2"></th>
           </tr>
           <tr>
             <th>월일</th><th>학급</th><th>교시</th><th>교과명</th>
-            <th>월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
+            <th class="blk-start">월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -794,8 +814,14 @@ function renderPlanModal() {
 function updatePlanMeta(field, value) { planMeta[field] = value; }
 function updatePlanCell(i, field, value) { planRows[i][field] = value; }
 
+function togglePlanRange(checked) {
+  planMeta.isRange = checked;
+  if (checked && !planMeta.dateEnd) planMeta.dateEnd = planMeta.dateStart;
+  renderPlanModal();
+}
+
 function addPlanRow() {
-  planRows.push({ bDate: planMeta.date, bClass: '', bPeriod: '', bSubject: '', aDate: planMeta.date, aClass: '', aPeriod: '', aSubject: '', aTeacher: '', type: '교체' });
+  planRows.push({ bDate: planMeta.dateStart, bClass: '', bPeriod: '', bSubject: '', aDate: planMeta.dateStart, aClass: '', aPeriod: '', aSubject: '', aTeacher: '', type: '교체' });
   renderPlanModal();
 }
 
@@ -813,43 +839,60 @@ function buildPlanPrintHtml() {
   const rowsHtml = planRows.map(r => `
     <tr>
       <td>${esc(shortDate(r.bDate))}</td><td>${esc(r.bClass)}</td><td>${esc(r.bPeriod)}</td><td>${esc(r.bSubject)}</td>
-      <td>${esc(shortDate(r.aDate))}</td><td>${esc(r.aClass)}</td><td>${esc(r.aPeriod)}</td><td>${esc(r.aSubject)}</td><td>${esc(r.aTeacher)}</td>
-      <td class="plan-type-cell">${esc(r.type)}</td>
+      <td class="blk-start">${esc(shortDate(r.aDate))}</td><td>${esc(r.aClass)}</td><td>${esc(r.aPeriod)}</td><td>${esc(r.aSubject)}</td><td>${esc(r.aTeacher)}</td>
+      <td class="blk-start plan-type-cell">${esc(r.type)}</td>
     </tr>`).join('');
 
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>교과 시간 변경 및 보강 계획서</title>
     <style>
-      body { font-family: 'Malgun Gothic', sans-serif; padding: 32px; color: #000; font-size: 13px; }
-      .plan-title-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-      h2 { font-size: 1.3rem; margin: 0; }
+      body { font-family: 'Malgun Gothic', sans-serif; padding: 28px 36px; color: #000; font-size: 13px; }
+      .plan-header { display: flex; align-items: flex-start; margin-bottom: 14px; }
+      .plan-header-spacer { flex: 1; }
+      h2 { font-size: 22px; font-weight: 700; margin: 0; flex: 1; text-align: center; }
       table.approve-table { border-collapse: collapse; }
-      table.approve-table th, table.approve-table td { border: 1px solid #000; width: 48px; height: 26px; text-align: center; font-size: 12px; }
-      .plan-field { margin: 8px 0; font-size: 14px; }
-      table.plan-table { border-collapse: collapse; width: 100%; margin-top: 10px; }
-      table.plan-table th, table.plan-table td { border: 1px solid #000; padding: 7px 10px; text-align: center; font-size: 12px; }
-      th { background: #e8eef5; font-weight: 700; }
-      .plan-type-cell { font-weight: 700; color: #1a5276; }
+      table.approve-table th, table.approve-table td {
+        border: 1px solid #000; width: 56px; text-align: center;
+      }
+      table.approve-table th { height: 28px; font-size: 14px; font-weight: 400; }
+      table.approve-table td { height: 118px; }
+      .plan-field { margin: 10px 0; font-size: 15px; }
+      table.plan-table { border-collapse: collapse; width: 100%; margin-top: 14px; table-layout: fixed; }
+      table.plan-table th, table.plan-table td {
+        border: 1px solid #000; padding: 8px 6px; text-align: center;
+        font-size: 13px; overflow-wrap: break-word;
+      }
+      table.plan-table th { font-weight: 700; }
+      table.plan-table .blk-start { border-left: 2px solid #000; }
+      table.plan-table { border: 2px solid #000; }
+      tbody tr td { height: 30px; }
+      .plan-type-cell { font-weight: 700; }
       @media print { body { padding: 0; } }
     </style>
   </head><body>
-    <div class="plan-title-row">
+    <div class="plan-header">
+      <div class="plan-header-spacer"></div>
       <h2>교과 시간 변경 및 보강 계획서</h2>
       <table class="approve-table"><tr><th>계</th><th>부장</th><th>교감</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>
     </div>
     <div class="plan-field">1. 교사 : &nbsp;&nbsp;${esc(planMeta.teacher)}&nbsp;&nbsp; (서명)</div>
-    <div class="plan-field">2. 결강 날짜 : ${esc(formatKoreanDate(planMeta.date))}</div>
+    <div class="plan-field">2. 결강 날짜 : ${esc(formatAbsenceDate(planMeta))}</div>
     <div class="plan-field">3. 사유 : ${esc(planMeta.reason)}</div>
     <div class="plan-field">4. 변경 내용</div>
     <table class="plan-table">
+      <colgroup>
+        <col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"
+        ><col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"><col style="width:8%"
+        ><col style="width:10%">
+      </colgroup>
       <thead>
         <tr>
           <th colspan="4">변 경 전</th>
-          <th colspan="5">변 경 후</th>
-          <th rowspan="2">교체/보강<br>/대체/변동</th>
+          <th colspan="5" class="blk-start">변 경 후</th>
+          <th rowspan="2" class="blk-start">교체/보강<br>/대체/변동</th>
         </tr>
         <tr>
           <th>월일</th><th>학급</th><th>교시</th><th>교과명</th>
-          <th>월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
+          <th class="blk-start">월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
@@ -870,7 +913,7 @@ function downloadPlanXlsx() {
   rows[0]  = ['교과 시간 변경 및 보강 계획서'];
   rows[2]  = ['', '', '', '', '', '', '', '', '계', '부장', '교감'];
   rows[5]  = [`1. 교사 :   ${planMeta.teacher}   (서명)`];
-  rows[6]  = [`2. 결강 날짜 : ${formatKoreanDate(planMeta.date)}`];
+  rows[6]  = [`2. 결강 날짜 : ${formatAbsenceDate(planMeta)}`];
   rows[7]  = [`3. 사유 :  ${planMeta.reason}`];
   rows[8]  = ['4. 변경 내용'];
   rows[10] = ['', '변경전', '', '', '', '변경후', '', '', '', '', '교체/보강/\n대체/변동'];

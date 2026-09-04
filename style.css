@@ -773,38 +773,46 @@ main {
 .plan-table tbody tr:hover td { background: #f9fafb; }
 .plan-type-cell { font-weight: 700; color: #1a5276; font-size: 0.9rem; }
 
-.plan-form-head { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.plan-header { display: flex; justify-content: flex-end; align-items: flex-start; margin-bottom: 16px; }
+.plan-header-spacer { flex: 1; }
 .plan-approve-table { border-collapse: collapse; }
 .plan-approve-table th, .plan-approve-table td {
-  border: 1px solid #cbd5e1; width: 48px; height: 26px;
-  text-align: center; font-size: 0.75rem; color: #374151;
+  border: 1px solid #1e293b; width: 58px;
+  text-align: center; color: #1f2937;
 }
-.plan-approve-table th { background: #f1f5f9; font-weight: 600; }
+.plan-approve-table th { height: 30px; font-size: 0.85rem; font-weight: 600; background: #f1f5f9; }
+.plan-approve-table td { height: 96px; }
 
 .plan-field-row {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-bottom: 10px; font-size: 0.9rem; color: #1f2937;
 }
 .plan-field-row label { font-weight: 600; white-space: nowrap; }
 .plan-field-row select,
 .plan-field-row input[type="text"],
 .plan-field-row input[type="date"] {
-  border: 1px solid #d1d5db; border-radius: 6px;
+  border: 1px solid #94a3b8; border-radius: 6px;
   padding: 5px 9px; font-size: 0.88rem; color: #111827;
 }
 .plan-reason-input { flex: 1; max-width: 320px; }
 .plan-sign-note { color: #9ca3af; font-size: 0.8rem; }
+.plan-range-toggle { display: flex; align-items: center; gap: 4px; font-weight: 400 !important; font-size: 0.85rem; }
+.plan-range-end { display: flex; align-items: center; gap: 6px; }
 
+.plan-table-edit { border: 2px solid #1e3a5f; }
+.plan-table-edit th, .plan-table-edit td { border-color: #64748b; }
+.plan-table-edit .blk-start { border-left: 2px solid #1e3a5f; }
 .plan-table-edit td { padding: 4px; }
 .plan-table-edit input,
 .plan-table-edit select {
   width: 100%; box-sizing: border-box;
-  border: 1px solid #e5e7eb; border-radius: 5px;
+  border: 1px solid #cbd5e1; border-radius: 5px;
   padding: 5px 6px; font-size: 0.82rem; text-align: center;
   color: #1f2937; background: #fff;
 }
 .plan-table-edit input:focus,
 .plan-table-edit select:focus { outline: 2px solid #93c5fd; border-color: #60a5fa; }
+.plan-row-del-cell { border: none !important; }
 .plan-row-del {
   color: #ef4444; font-size: 0.85rem; width: 26px; height: 26px;
 }
