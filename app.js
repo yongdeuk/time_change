@@ -4,6 +4,8 @@ let teachers        = [];
 let selected        = [];
 let searchHighlight = -1;
 let lastSwap        = null;
+let planMeta        = { teacher: '', date: '', reason: '' };
+let planRows        = [];
 
 
 // ── 초기화 ────────────────────────────────────────────────────
@@ -666,105 +668,234 @@ function clearSelection() {
   renderTable();
 }
 
-// ── 결보강 계획서 모달 ─────────────────────────────────────────
+// ── 결보강 계획서 모달 (학교 표준 양식: 교과 시간 변경 및 보강 계획서) ──
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function formatKoreanDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dow = ['일','월','화','수','목','금','토'][new Date(y, m - 1, d).getDay()];
+  return `${y}년 ${m}월 ${d}일( ${dow} )`;
+}
+
+function shortDate(iso) {
+  if (!iso) return '';
+  const [, m, d] = iso.split('-').map(Number);
+  return `${m}/${d}`;
+}
+
 function showPlanModal() {
   if (!lastSwap) return;
   const ls = lastSwap;
 
-  const getDay    = s => s[0] + '요일';
-  const getPer    = s => s.slice(1);
-  const getClass  = v => slotIsEmpty(v) ? '' : (extractClass(v) || '');
-  const getSubj   = v => slotIsEmpty(v) ? '' : (typeof v === 'object' ? (v.subject || '') : String(v).trim());
+  const getPer   = s => s.slice(1);
+  const getClass = v => slotIsEmpty(v) ? '' : (extractClass(v) || '');
+  const getSubj  = v => slotIsEmpty(v) ? '' : (typeof v === 'object' ? (v.subject || '') : String(v).trim());
 
-  document.getElementById('planTitle').textContent = `결보강 계획서 — ${ls.type}`;
+  const today = todayISO();
+  planMeta = { teacher: ls.t1name, date: today, reason: '' };
 
-  let rows = '';
+  const mk = (bClass, bPeriod, bSubject, aClass, aPeriod, aSubject, aTeacher, type) => ({
+    bDate: today, bClass, bPeriod, bSubject,
+    aDate: today, aClass, aPeriod, aSubject, aTeacher, type
+  });
+
+  planRows = [];
   if (ls.type === '교체') {
     const c1 = getClass(ls.v1before);
-    rows += buildPlanRow(
-      getDay(ls.slot1), c1, getPer(ls.slot1), getSubj(ls.v1before),
-      getDay(ls.slot1), c1, getPer(ls.slot1), getSubj(ls.v1before), ls.t2name, '교체'
-    );
+    planRows.push(mk(c1, getPer(ls.slot1), getSubj(ls.v1before), c1, getPer(ls.slot1), getSubj(ls.v1before), ls.t2name, '교체'));
   } else if (ls.type === '변동') {
-    // 같은 교사가 수업을 다른 교시로 이동 — 변경 후 교과명/담당교사는 비움 (PDF 기준)
-    rows += buildPlanRow(
-      getDay(ls.slot1), getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before),
-      getDay(ls.slot2), getClass(ls.v1before), getPer(ls.slot2), '', '', '변동'
-    );
+    planRows.push(mk(getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before), getClass(ls.v1before), getPer(ls.slot2), '', '', '변동'));
   } else if (ls.type === '보강·이동') {
     if (!slotIsEmpty(ls.v1before)) {
-      // T1의 수업을 T2가 다른 교시에 커버
-      rows += buildPlanRow(
-        getDay(ls.slot1), getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before),
-        getDay(ls.slot2), getClass(ls.v1before), getPer(ls.slot2), getSubj(ls.v1before), ls.t2name, '보강'
-      );
+      planRows.push(mk(getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before), getClass(ls.v1before), getPer(ls.slot2), getSubj(ls.v1before), ls.t2name, '보강'));
     } else {
-      // T2의 수업을 T1이 커버
-      rows += buildPlanRow(
-        getDay(ls.slot2), getClass(ls.v2before), getPer(ls.slot2), getSubj(ls.v2before),
-        getDay(ls.slot1), getClass(ls.v2before), getPer(ls.slot1), getSubj(ls.v2before), ls.t1name, '보강'
-      );
+      planRows.push(mk(getClass(ls.v2before), getPer(ls.slot2), getSubj(ls.v2before), getClass(ls.v2before), getPer(ls.slot1), getSubj(ls.v2before), ls.t1name, '보강'));
     }
   } else {
-    rows += buildPlanRow(
-      getDay(ls.slot1), getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before),
-      getDay(ls.slot2), getClass(ls.v2before), getPer(ls.slot2), getSubj(ls.v2before), ls.t2name, ls.type
-    );
+    planRows.push(mk(getClass(ls.v1before), getPer(ls.slot1), getSubj(ls.v1before), getClass(ls.v2before), getPer(ls.slot2), getSubj(ls.v2before), ls.t2name, ls.type));
   }
 
+  document.getElementById('planTitle').textContent = '교과 시간 변경 및 보강 계획서';
+  renderPlanModal();
+  document.getElementById('planModal').hidden = false;
+}
+
+function renderPlanModal() {
+  const ls = lastSwap;
+  const teacherOptions = [...new Set([ls.t1name, ls.t2name])]
+    .map(n => `<option value="${esc(n)}" ${planMeta.teacher === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
+
+  const rowsHtml = planRows.map((r, i) => `
+    <tr>
+      <td><input type="date" value="${r.bDate}" oninput="updatePlanCell(${i},'bDate',this.value)"></td>
+      <td><input type="text" value="${esc(r.bClass)}" oninput="updatePlanCell(${i},'bClass',this.value)"></td>
+      <td><input type="text" value="${esc(r.bPeriod)}" oninput="updatePlanCell(${i},'bPeriod',this.value)"></td>
+      <td><input type="text" value="${esc(r.bSubject)}" oninput="updatePlanCell(${i},'bSubject',this.value)"></td>
+      <td><input type="date" value="${r.aDate}" oninput="updatePlanCell(${i},'aDate',this.value)"></td>
+      <td><input type="text" value="${esc(r.aClass)}" oninput="updatePlanCell(${i},'aClass',this.value)"></td>
+      <td><input type="text" value="${esc(r.aPeriod)}" oninput="updatePlanCell(${i},'aPeriod',this.value)"></td>
+      <td><input type="text" value="${esc(r.aSubject)}" oninput="updatePlanCell(${i},'aSubject',this.value)"></td>
+      <td><input type="text" value="${esc(r.aTeacher)}" oninput="updatePlanCell(${i},'aTeacher',this.value)"></td>
+      <td>
+        <select onchange="updatePlanCell(${i},'type',this.value)">
+          ${['교체','보강','대체','변동'].map(t => `<option ${r.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </td>
+      <td>${planRows.length > 1 ? `<button class="btn-icon plan-row-del" onclick="removePlanRow(${i})" title="행 삭제">✕</button>` : ''}</td>
+    </tr>`).join('');
+
   document.getElementById('planContent').innerHTML = `
-    <p class="plan-date-note">※ 요일 대신 실제 날짜(월/일)로 수정하여 제출하세요.</p>
+    <div class="plan-form-head">
+      <div class="plan-approve-box">
+        <table class="plan-approve-table">
+          <tr><th>계</th><th>부장</th><th>교감</th></tr>
+          <tr><td></td><td></td><td></td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="plan-field-row">
+      <label>1. 교사 :</label>
+      <select onchange="updatePlanMeta('teacher', this.value)">${teacherOptions}</select>
+      <span class="plan-sign-note">(서명)</span>
+    </div>
+    <div class="plan-field-row">
+      <label>2. 결강 날짜 :</label>
+      <input type="date" value="${planMeta.date}" oninput="updatePlanMeta('date', this.value)">
+    </div>
+    <div class="plan-field-row">
+      <label>3. 사유 :</label>
+      <input type="text" class="plan-reason-input" placeholder="예: 출장" value="${esc(planMeta.reason)}" oninput="updatePlanMeta('reason', this.value)">
+    </div>
+    <div class="plan-field-row"><label>4. 변경 내용</label></div>
     <div class="plan-table-wrap">
-      <table class="plan-table">
+      <table class="plan-table plan-table-edit">
         <thead>
           <tr>
             <th colspan="4">변 경 전</th>
             <th colspan="5">변 경 후</th>
             <th rowspan="2">교체/보강<br>/대체/변동</th>
+            <th rowspan="2"></th>
           </tr>
           <tr>
-            <th>요일</th><th>학급</th><th>교시</th><th>교과명</th>
-            <th>요일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
+            <th>월일</th><th>학급</th><th>교시</th><th>교과명</th>
+            <th>월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
           </tr>
         </thead>
-        <tbody>${rows}</tbody>
+        <tbody>${rowsHtml}</tbody>
       </table>
-    </div>`;
-  document.getElementById('planModal').hidden = false;
+    </div>
+    <button class="btn btn-secondary plan-add-row" onclick="addPlanRow()">+ 행 추가</button>`;
 }
 
-function buildPlanRow(bd, bc, bp, bs, ad, ac, ap, as_, at, type) {
-  const td = v => `<td>${esc(String(v || ''))}</td>`;
-  return `<tr>${td(bd)}${td(bc)}${td(bp)}${td(bs)}${td(ad)}${td(ac)}${td(ap)}${td(as_)}${td(at)}<td class="plan-type-cell">${esc(type)}</td></tr>`;
+function updatePlanMeta(field, value) { planMeta[field] = value; }
+function updatePlanCell(i, field, value) { planRows[i][field] = value; }
+
+function addPlanRow() {
+  planRows.push({ bDate: planMeta.date, bClass: '', bPeriod: '', bSubject: '', aDate: planMeta.date, aClass: '', aPeriod: '', aSubject: '', aTeacher: '', type: '교체' });
+  renderPlanModal();
+}
+
+function removePlanRow(i) {
+  if (planRows.length <= 1) return;
+  planRows.splice(i, 1);
+  renderPlanModal();
 }
 
 function closePlanModal() {
   document.getElementById('planModal').hidden = true;
 }
 
-function printPlan() {
-  const content = document.getElementById('planContent').innerHTML;
-  const title   = document.getElementById('planTitle').textContent;
-  const w = window.open('', '_blank', 'width=860,height=600');
-  w.document.write(`<!DOCTYPE html><html lang="ko"><head>
-    <meta charset="UTF-8"><title>${title}</title>
+function buildPlanPrintHtml() {
+  const rowsHtml = planRows.map(r => `
+    <tr>
+      <td>${esc(shortDate(r.bDate))}</td><td>${esc(r.bClass)}</td><td>${esc(r.bPeriod)}</td><td>${esc(r.bSubject)}</td>
+      <td>${esc(shortDate(r.aDate))}</td><td>${esc(r.aClass)}</td><td>${esc(r.aPeriod)}</td><td>${esc(r.aSubject)}</td><td>${esc(r.aTeacher)}</td>
+      <td class="plan-type-cell">${esc(r.type)}</td>
+    </tr>`).join('');
+
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>교과 시간 변경 및 보강 계획서</title>
     <style>
       body { font-family: 'Malgun Gothic', sans-serif; padding: 32px; color: #000; font-size: 13px; }
-      h2 { font-size: 1.2rem; margin-bottom: 16px; color: #1e3a5f; }
-      .plan-date-note { font-size: 11px; color: #888; margin-bottom: 10px; }
-      .plan-table-wrap { overflow: visible; }
-      table { border-collapse: collapse; width: 100%; }
-      th, td { border: 1px solid #000; padding: 7px 10px; text-align: center; }
-      th { background: #e8eef5; font-weight: 700; font-size: 12px; }
+      .plan-title-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+      h2 { font-size: 1.3rem; margin: 0; }
+      table.approve-table { border-collapse: collapse; }
+      table.approve-table th, table.approve-table td { border: 1px solid #000; width: 48px; height: 26px; text-align: center; font-size: 12px; }
+      .plan-field { margin: 8px 0; font-size: 14px; }
+      table.plan-table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+      table.plan-table th, table.plan-table td { border: 1px solid #000; padding: 7px 10px; text-align: center; font-size: 12px; }
+      th { background: #e8eef5; font-weight: 700; }
       .plan-type-cell { font-weight: 700; color: #1a5276; }
       @media print { body { padding: 0; } }
     </style>
   </head><body>
-    <h2>${title}</h2>${content}
-  </body></html>`);
+    <div class="plan-title-row">
+      <h2>교과 시간 변경 및 보강 계획서</h2>
+      <table class="approve-table"><tr><th>계</th><th>부장</th><th>교감</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>
+    </div>
+    <div class="plan-field">1. 교사 : &nbsp;&nbsp;${esc(planMeta.teacher)}&nbsp;&nbsp; (서명)</div>
+    <div class="plan-field">2. 결강 날짜 : ${esc(formatKoreanDate(planMeta.date))}</div>
+    <div class="plan-field">3. 사유 : ${esc(planMeta.reason)}</div>
+    <div class="plan-field">4. 변경 내용</div>
+    <table class="plan-table">
+      <thead>
+        <tr>
+          <th colspan="4">변 경 전</th>
+          <th colspan="5">변 경 후</th>
+          <th rowspan="2">교체/보강<br>/대체/변동</th>
+        </tr>
+        <tr>
+          <th>월일</th><th>학급</th><th>교시</th><th>교과명</th>
+          <th>월일</th><th>학급</th><th>교시</th><th>교과명</th><th>담당교사</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </body></html>`;
+}
+
+function printPlan() {
+  const w = window.open('', '_blank', 'width=900,height=700');
+  w.document.write(buildPlanPrintHtml());
   w.document.close();
   w.focus();
   setTimeout(() => w.print(), 300);
+}
+
+function downloadPlanXlsx() {
+  const rows = [];
+  rows[0]  = ['교과 시간 변경 및 보강 계획서'];
+  rows[2]  = ['', '', '', '', '', '', '', '', '계', '부장', '교감'];
+  rows[5]  = [`1. 교사 :   ${planMeta.teacher}   (서명)`];
+  rows[6]  = [`2. 결강 날짜 : ${formatKoreanDate(planMeta.date)}`];
+  rows[7]  = [`3. 사유 :  ${planMeta.reason}`];
+  rows[8]  = ['4. 변경 내용'];
+  rows[10] = ['', '변경전', '', '', '', '변경후', '', '', '', '', '교체/보강/\n대체/변동'];
+  rows[11] = ['', '월일', '학급', '교시', '교과명', '월일', '학급', '교시', '교과명', '담당교사'];
+  planRows.forEach((r, i) => {
+    rows[12 + i] = ['', shortDate(r.bDate), r.bClass, r.bPeriod, r.bSubject, shortDate(r.aDate), r.aClass, r.aPeriod, r.aSubject, r.aTeacher, r.type];
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!merges'] = [
+    XLSX.utils.decode_range('A1:K1'),
+    XLSX.utils.decode_range('A6:J6'),
+    XLSX.utils.decode_range('A7:J7'),
+    XLSX.utils.decode_range('A8:J8'),
+    XLSX.utils.decode_range('A9:J9'),
+    XLSX.utils.decode_range('B11:E11'),
+    XLSX.utils.decode_range('F11:J11'),
+    XLSX.utils.decode_range('K11:K12'),
+  ];
+  ws['!cols'] = [{wch:3},{wch:8},{wch:8},{wch:6},{wch:10},{wch:8},{wch:8},{wch:6},{wch:10},{wch:10},{wch:12}];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '계획서');
+  const pad = n => String(n).padStart(2, '0'), d = new Date();
+  XLSX.writeFile(wb, `교과시간변경및보강계획서_${planMeta.teacher || ''}_${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`);
 }
 
 // ── 내보내기 ──────────────────────────────────────────────────

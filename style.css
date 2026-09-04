@@ -773,6 +773,43 @@ main {
 .plan-table tbody tr:hover td { background: #f9fafb; }
 .plan-type-cell { font-weight: 700; color: #1a5276; font-size: 0.9rem; }
 
+.plan-form-head { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.plan-approve-table { border-collapse: collapse; }
+.plan-approve-table th, .plan-approve-table td {
+  border: 1px solid #cbd5e1; width: 48px; height: 26px;
+  text-align: center; font-size: 0.75rem; color: #374151;
+}
+.plan-approve-table th { background: #f1f5f9; font-weight: 600; }
+
+.plan-field-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px; font-size: 0.9rem; color: #1f2937;
+}
+.plan-field-row label { font-weight: 600; white-space: nowrap; }
+.plan-field-row select,
+.plan-field-row input[type="text"],
+.plan-field-row input[type="date"] {
+  border: 1px solid #d1d5db; border-radius: 6px;
+  padding: 5px 9px; font-size: 0.88rem; color: #111827;
+}
+.plan-reason-input { flex: 1; max-width: 320px; }
+.plan-sign-note { color: #9ca3af; font-size: 0.8rem; }
+
+.plan-table-edit td { padding: 4px; }
+.plan-table-edit input,
+.plan-table-edit select {
+  width: 100%; box-sizing: border-box;
+  border: 1px solid #e5e7eb; border-radius: 5px;
+  padding: 5px 6px; font-size: 0.82rem; text-align: center;
+  color: #1f2937; background: #fff;
+}
+.plan-table-edit input:focus,
+.plan-table-edit select:focus { outline: 2px solid #93c5fd; border-color: #60a5fa; }
+.plan-row-del {
+  color: #ef4444; font-size: 0.85rem; width: 26px; height: 26px;
+}
+.plan-add-row { margin-top: 10px; }
+
 /* ── 추천 목록 가로 요일 그리드 ── */
 .rec-day-grid {
   display: grid;
