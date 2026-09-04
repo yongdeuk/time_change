@@ -773,15 +773,14 @@ main {
 .plan-table tbody tr:hover td { background: #f9fafb; }
 .plan-type-cell { font-weight: 700; color: #1a5276; font-size: 0.9rem; }
 
-.plan-header { display: flex; justify-content: flex-end; align-items: flex-start; margin-bottom: 16px; }
-.plan-header-spacer { flex: 1; }
-.plan-approve-table { border-collapse: collapse; }
-.plan-approve-table th, .plan-approve-table td {
-  border: 1px solid #1e293b; width: 58px;
-  text-align: center; color: #1f2937;
+/* 원본 xlsx의 계/부장/교감 결재란: 표 아래쪽과 같은 열 너비(콜그룹) 위에
+   올려서, 어느 열 위치에 놓이는지를 실제 서식과 동일하게 맞춘다 */
+.plan-approve-grid { width: 100%; border-collapse: collapse; margin-bottom: 16px; table-layout: fixed; }
+.plan-approve-grid th, .plan-approve-grid .pa-box {
+  border: 1px solid #1e293b; text-align: center; color: #1f2937;
 }
-.plan-approve-table th { height: 30px; font-size: 0.85rem; font-weight: 600; background: #f1f5f9; }
-.plan-approve-table td { height: 96px; }
+.plan-approve-grid th { height: 32px; font-size: 0.85rem; font-weight: 600; background: #f1f5f9; }
+.plan-approve-grid .pa-box { height: 96px; }
 
 .plan-field-row {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

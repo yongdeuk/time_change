@@ -699,6 +699,11 @@ function shortDate(iso) {
   return `${m}/${d}`;
 }
 
+// 원본 xlsx "계획서 양식" 시트의 B~K 열 너비 비율 (계/부장/교감 결재란이
+// 표 아래쪽 교과명·담당교사·구분 열과 정확히 같은 열 위에 놓이도록 공유)
+const PLAN_COL_WIDTHS = [8, 10, 8, 15, 8, 10, 8, 15, 8, 10]; // 월일 학급 교시 교과명 | 월일 학급 교시 교과명 담당교사 | 구분
+const PLAN_COLGROUP = `<colgroup>${PLAN_COL_WIDTHS.map(w => `<col style="width:${w}%">`).join('')}</colgroup>`;
+
 function showPlanModal() {
   if (!lastSwap) return;
   const ls = lastSwap;
@@ -761,13 +766,11 @@ function renderPlanModal() {
     </tr>`).join('');
 
   document.getElementById('planContent').innerHTML = `
-    <div class="plan-header">
-      <div class="plan-header-spacer"></div>
-      <table class="plan-approve-table">
-        <tr><th>계</th><th>부장</th><th>교감</th></tr>
-        <tr><td></td><td></td><td></td></tr>
-      </table>
-    </div>
+    <table class="plan-approve-grid">
+      ${PLAN_COLGROUP}
+      <tr><td colspan="7"></td><th>계</th><th>부장</th><th>교감</th></tr>
+      <tr><td colspan="7"></td><td class="pa-box"></td><td class="pa-box"></td><td class="pa-box"></td></tr>
+    </table>
     <div class="plan-field-row">
       <label>1. 교사 :</label>
       <select onchange="updatePlanMeta('teacher', this.value)">${teacherOptions}</select>
@@ -788,11 +791,7 @@ function renderPlanModal() {
     <div class="plan-field-row"><label>4. 변경 내용</label></div>
     <div class="plan-table-wrap">
       <table class="plan-table plan-table-edit">
-        <colgroup>
-          <col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"
-          ><col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"><col style="width:8%"
-          ><col style="width:10%"><col style="width:24px">
-        </colgroup>
+        <colgroup>${PLAN_COLGROUP.replace('</colgroup>', '')}<col style="width:24px"></colgroup>
         <thead>
           <tr>
             <th colspan="4">변 경 전</th>
@@ -845,45 +844,49 @@ function buildPlanPrintHtml() {
 
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>교과 시간 변경 및 보강 계획서</title>
     <style>
-      body { font-family: 'Malgun Gothic', sans-serif; padding: 28px 36px; color: #000; font-size: 13px; }
-      .plan-header { display: flex; align-items: flex-start; margin-bottom: 14px; }
-      .plan-header-spacer { flex: 1; }
-      h2 { font-size: 22px; font-weight: 700; margin: 0; flex: 1; text-align: center; }
-      table.approve-table { border-collapse: collapse; }
-      table.approve-table th, table.approve-table td {
-        border: 1px solid #000; width: 56px; text-align: center;
+      /* 원본 xlsx "계획서 양식" 시트의 행 높이(pt)를 그대로 px로 환산(×4/3)해서
+         A4 한 장에 실제 비율대로 인쇄되도록 맞춤 */
+      @page { size: A4; margin: 15mm 14mm; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { font-family: 'Malgun Gothic', sans-serif; color: #000; font-size: 13px; }
+      table.plan-head-table { width: 100%; border-collapse: collapse; }
+      table.plan-head-table td { padding: 0; vertical-align: middle; }
+      .ph-title { text-align: center; font-size: 26px; font-weight: 700; height: 81px; }
+      .ph-gap { height: 26px; }
+      .ph-box { border: 1px solid #000; text-align: center; }
+      tr.ph-approve-h .ph-box { height: 28px; font-size: 14px; }
+      tr.ph-approve-b .ph-box { height: 122px; }
+      .plan-field { height: 40px; display: flex; align-items: center; font-size: 15px; }
+      .plan-field:first-of-type { margin-top: 20px; }
+      table.plan-table {
+        border-collapse: collapse; width: 100%; margin-top: 36px;
+        table-layout: fixed; border: 2px solid #000;
       }
-      table.approve-table th { height: 28px; font-size: 14px; font-weight: 400; }
-      table.approve-table td { height: 118px; }
-      .plan-field { margin: 10px 0; font-size: 15px; }
-      table.plan-table { border-collapse: collapse; width: 100%; margin-top: 14px; table-layout: fixed; }
       table.plan-table th, table.plan-table td {
-        border: 1px solid #000; padding: 8px 6px; text-align: center;
-        font-size: 13px; overflow-wrap: break-word;
+        border: 1px solid #000; padding: 0 6px; text-align: center;
+        vertical-align: middle; font-size: 13px; overflow-wrap: break-word;
       }
-      table.plan-table th { font-weight: 700; }
+      table.plan-table thead th { height: 40px; font-weight: 700; }
+      table.plan-table tbody td { height: 47px; }
       table.plan-table .blk-start { border-left: 2px solid #000; }
-      table.plan-table { border: 2px solid #000; }
-      tbody tr td { height: 30px; }
+      table.plan-table tr { page-break-inside: avoid; }
       .plan-type-cell { font-weight: 700; }
-      @media print { body { padding: 0; } }
     </style>
   </head><body>
-    <div class="plan-header">
-      <div class="plan-header-spacer"></div>
-      <h2>교과 시간 변경 및 보강 계획서</h2>
-      <table class="approve-table"><tr><th>계</th><th>부장</th><th>교감</th></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></table>
-    </div>
+    <table class="plan-head-table">
+      ${PLAN_COLGROUP}
+      <tr><td colspan="10" class="ph-title">교과 시간 변경 및 보강 계획서</td></tr>
+      <tr><td colspan="10" class="ph-gap"></td></tr>
+      <tr class="ph-approve-h"><td colspan="7"></td><td class="ph-box">계</td><td class="ph-box">부장</td><td class="ph-box">교감</td></tr>
+      <tr class="ph-approve-b"><td colspan="7"></td><td class="ph-box"></td><td class="ph-box"></td><td class="ph-box"></td></tr>
+    </table>
     <div class="plan-field">1. 교사 : &nbsp;&nbsp;${esc(planMeta.teacher)}&nbsp;&nbsp; (서명)</div>
     <div class="plan-field">2. 결강 날짜 : ${esc(formatAbsenceDate(planMeta))}</div>
     <div class="plan-field">3. 사유 : ${esc(planMeta.reason)}</div>
     <div class="plan-field">4. 변경 내용</div>
     <table class="plan-table">
-      <colgroup>
-        <col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"
-        ><col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:15%"><col style="width:8%"
-        ><col style="width:10%">
-      </colgroup>
+      ${PLAN_COLGROUP}
       <thead>
         <tr>
           <th colspan="4">변 경 전</th>
